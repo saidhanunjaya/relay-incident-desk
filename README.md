@@ -2,9 +2,7 @@
 
 [![Relay CI](https://github.com/saidhanunjaya/relay-incident-desk/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/saidhanunjaya/relay-incident-desk/actions/workflows/ci.yml)
 
-[Watch the 1 min 45 sec walkthrough](docs/walkthrough.mp4) · [OpenAPI specification](docs/openapi.yaml) · [CI workflow](.github/workflows/ci.yml)
-
-The video combines screenshots of Relay running with fictional incidents and synthetic narration. Download the MP4 if GitHub does not preview it.
+[Screenshot walkthrough](#screenshot-walkthrough) · [OpenAPI specification](docs/openapi.yaml) · [CI workflow](.github/workflows/ci.yml)
 
 **Tagarety Yogesh Sai Dhanunjaya** · Frigga Cloud Software Developer Intern assessment
 
