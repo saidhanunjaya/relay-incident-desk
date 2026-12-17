@@ -1,5 +1,7 @@
 # Relay · Cloud incident management dashboard
 
+[![Relay CI](https://github.com/saidhanunjaya/relay-incident-desk/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/saidhanunjaya/relay-incident-desk/actions/workflows/ci.yml)
+
 [Watch the 1 min 45 sec walkthrough](docs/walkthrough.mp4) · [OpenAPI specification](docs/openapi.yaml) · [CI workflow](.github/workflows/ci.yml)
 
 The video combines screenshots of Relay running with fictional incidents and synthetic narration. Download the MP4 if GitHub does not preview it.
@@ -153,6 +155,7 @@ Run `npm run test:db` for both adapters and the restart check. This launches an 
 | npm run test:db | 34 passed across both adapters (32 scenarios and two parent tests), zero skips, plus one restart test passed |
 | node --test tests/analytics.test.js | 3 passed covering local midnight, empty periods and workload ranking |
 | node --test tests/operations.test.js | 6 passed covering timing, reopening, service health, combined filters and CSV escaping |
+| npm run test:e2e | 5 passed in Chrome from a clean local clone. The [first hosted run](https://github.com/saidhanunjaya/relay-incident-desk/actions/runs/50047246578) also passed with Chromium. |
 | Playwright operations checks | Verified keyboard command selection, filtered CSV download, service navigation, notifications and a two-tab change warning that preserved the draft. |
 | Playwright board and analytics | Verified cancelled and saved card moves with demo data, time range selection, service details and responsive layouts at seven widths from 320 to 1366 px |
 | npm run walkthrough | 201, 201, 200, 409, 200 |
