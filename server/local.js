@@ -6,10 +6,14 @@ import { resolve } from 'node:path';
 
 const dbPath = resolve('.relay-data');
 await mkdir(dbPath, { recursive: true });
-const db = await MongoMemoryServer.create({ instance: { dbPath, storageEngine: 'wiredTiger' } });
+const db = await MongoMemoryServer.create({
+  binary: { version: '7.0.28' },
+  instance: { dbPath, storageEngine: 'wiredTiger' },
+});
 const uri = db.getUri('relay');
 const result = spawnSync(process.execPath, ['--test', 'server/api.test.js'], {
-  env: { ...process.env, TEST_MONGODB_URI: uri }, stdio: 'inherit'
+  env: { ...process.env, TEST_MONGODB_URI: uri },
+  stdio: 'inherit',
 });
 if (result.status !== 0) {
   await db.stop({ doCleanup: false });

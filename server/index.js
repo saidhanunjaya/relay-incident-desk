@@ -7,6 +7,7 @@ const store = makeStore(demo);
 if (!demo) {
   try {
     await mongoose.connect(process.env.MONGODB_URI || 'mongodb://127.0.0.1:27017/relay', {
+      writeConcern: { w: 1, j: true },
       serverSelectionTimeoutMS: 5000
     });
   } catch {

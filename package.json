@@ -12,7 +12,8 @@
     "demo": "node server/index.js --demo",
     "test": "node --test server/api.test.js",
     "walkthrough": "node server/walkthrough.js",
-    "local": "node server/local.js"
+    "local": "node server/local.js",
+    "test:db": "node server/persistence.test.js"
   },
   "dependencies": {
     "dotenv": "16.6.1",

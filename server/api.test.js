@@ -14,9 +14,9 @@ async function exercise(t, memory) {
     const response = await fetch('http://127.0.0.1:' + server.address().port + '/api/' + path, {
       method,
       headers: {
-        'Content-Type': 'application/json'
+        'Content-Type': 'application/json',
       },
-      body: JSON.stringify(body)
+      body: JSON.stringify(body),
     });
     assert.equal(response.status, status);
     if (status === 204) return;
@@ -28,27 +28,37 @@ async function exercise(t, memory) {
     service: 'api',
     title: 'Traffic spike',
     owner: 'Tester',
-    severity: 'Critical'
+    severity: 'Critical',
   };
   await t.test('register and reject case-insensitive duplicate', async () => {
     await call('POST', 'services', 201, {
-      name: 'API'
+      name: 'API',
     });
     await call('POST', 'services', 409, {
-      name: 'api'
+      name: 'api',
     });
   });
   await t.test('reject unknown service, blank owner and invalid severity', async () => {
-    for (const bad of [{
-      service: 'unknown'
-    }, {
-      owner: '  '
-    }, {
-      severity: 'Urgent'
-    }]) await call('POST', 'incidents', 400, {
-      ...fields,
-      ...bad
-    });
+    for (const bad of [
+      {
+        service: 'unknown',
+      },
+      {
+        owner: '  ',
+      },
+      {
+        severity: 'Urgent',
+      },
+    ])
+      await call('POST', 'incidents', 400, {
+        ...fields,
+        ...bad,
+      });
+  });
+  await t.test('reject oversized bodies and non-string service names', async () => {
+    await call('POST', 'services', 413, { name: 'x'.repeat(17000) });
+    await call('POST', 'services', 400, { name: {} });
+    await call('POST', 'services', 400, { name: 'İ'.repeat(40) });
   });
   const item = await call('POST', 'incidents', 201, fields);
   assert.equal(item.status, 'Open');
@@ -57,12 +67,12 @@ async function exercise(t, memory) {
     ...fields,
     revision: 0,
     status: 'Resolved',
-    note: 'Traffic normal'
+    note: 'Traffic normal',
   };
   await t.test('validate update and record history', async () => {
     await call('PUT', path, 400, {
       ...change,
-      note: ' '
+      note: ' ',
     });
     const saved = await call('PUT', path, 200, change);
     assert.equal(saved.history.length, 2);
@@ -72,29 +82,50 @@ async function exercise(t, memory) {
   await t.test('stale writes and stale deletes fail', async () => {
     await call('PUT', path, 409, change);
     await call('DELETE', path, 409, {
-      revision: 0
+      revision: 0,
     });
+  });
+  await t.test('only one concurrent reopen can append history', async () => {
+    const reopen = { ...change, revision: 1, status: 'Open', note: 'Spike returned' };
+    const url = 'http://127.0.0.1:' + server.address().port + '/api/' + path;
+    const send = () =>
+      fetch(url, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(reopen),
+      });
+    const responses = await Promise.all([send(), send()]);
+    assert.deepEqual(responses.map((r) => r.status).sort(), [200, 409]);
+    const [saved] = (await call('GET', 'desk', 200)).incidents;
+    assert.equal(saved.revision, 2);
+    assert.equal(saved.status, 'Open');
+    assert.equal(saved.history.length, 3);
+    assert.match(saved.history[2].message, /Spike returned/);
   });
   await t.test('delete and verify empty collection', async () => {
     await call('DELETE', path, 204, {
-      revision: 1
+      revision: 2,
     });
     assert.deepEqual((await call('GET', 'desk', 200)).incidents, []);
   });
 }
-test('Express with memory adapter', t => exercise(t, true));
+test('Express with memory adapter', (t) => exercise(t, true));
 const uri = process.env.TEST_MONGODB_URI;
-test('MongoDB integration', {
-  skip: !uri
-}, async t => {
-  const dbName = 'relay_test_' + new mongoose.Types.ObjectId().toString();
-  await mongoose.connect(uri, {
-    dbName
-  });
-  try {
-    await exercise(t, false);
-  } finally {
-    if (mongoose.connection.name === dbName) await mongoose.connection.dropDatabase();
-    await mongoose.disconnect();
-  }
-});
+test(
+  'MongoDB integration',
+  {
+    skip: !uri,
+  },
+  async (t) => {
+    const dbName = 'relay_test_' + new mongoose.Types.ObjectId().toString();
+    await mongoose.connect(uri, {
+      dbName,
+    });
+    try {
+      await exercise(t, false);
+    } finally {
+      if (mongoose.connection.name === dbName) await mongoose.connection.dropDatabase();
+      await mongoose.disconnect();
+    }
+  },
+);
