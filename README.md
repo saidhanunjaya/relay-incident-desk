@@ -8,6 +8,8 @@ When several services fail together, an on-call engineer needs to know what is a
 
 Switch between Incidents and Services in the top navigation. The moon button toggles [dark mode on mobile and desktop](docs/mobile-dark.png). Relay remembers the setting when browser storage is available. Select **Severity** or **Updated** to sort the incident list, then select the same heading again to reverse the order.
 
+The severity chart counts all incidents, including resolved ones. Choose a severity in its legend to filter the queue. Select it again to remove that filter. Recent activity lists the four newest history entries across incidents. Select an entry to open the incident and review its history. Both panels reflect the latest dashboard refresh.
+
 ## API demonstration
 
 ![Five requests from a local Express walkthrough, using temporary storage and selected response fields](docs/demo.gif)

@@ -2,6 +2,10 @@ import React, { useState, useEffect, useRef } from 'react';
 import { createRoot } from 'react-dom/client';
 import {
   Activity,
+  History,
+  ChartPie,
+  ListFilter,
+  Cloud,
   Sun,
   Moon,
   ArrowDown,
@@ -19,6 +23,7 @@ import {
   RadioTower,
   Trash2,
 } from 'lucide-react';
+import '@fontsource-variable/inter/index.css';
 import './style.css';
 const stages = ['Open', 'Investigating', 'Resolved'];
 const levels = ['Critical', 'High', 'Medium', 'Low'];
@@ -219,6 +224,90 @@ function ThemeButton() {
   );
 }
 
+function Insights({ incidents, severity, rank, edit, loading }) {
+  const counts = levels.map((level) => incidents.filter((i) => i.severity === level).length);
+  const recent = incidents
+    .flatMap((item) => item.history.slice(-4).map((event) => ({ item, event })))
+    .sort((a, b) => Date.parse(b.event.at) - Date.parse(a.event.at))
+    .slice(0, 4);
+  return (
+    <aside className="insights" aria-label="Incident insights">
+      <div className="panel breakdown">
+        <h2>
+          <ChartPie /> Severity breakdown
+        </h2>
+        <div className="distribution">
+          <div className="donut">
+            <svg viewBox="0 0 120 120" aria-hidden="true">
+              <circle cx="60" cy="60" r="51" />
+              {levels.map((level, index) => {
+                if (!counts[index]) return null;
+                const size = (counts[index] / incidents.length) * 100;
+                const start =
+                  (counts.slice(0, index).reduce((sum, n) => sum + n, 0) / incidents.length) * 100;
+                return (
+                  <circle
+                    key={level}
+                    className={level}
+                    cx="60"
+                    cy="60"
+                    r="51"
+                    pathLength="100"
+                    strokeDasharray={`${size === 100 ? 100 : size - Math.min(1, size / 4)} 100`}
+                    strokeDashoffset={-start}
+                  />
+                );
+              })}
+            </svg>
+            <strong>{incidents.length}</strong>
+            <small>Total</small>
+          </div>
+          <div className="legend">
+            {levels.map((level, index) => (
+              <button
+                key={level}
+                className={level}
+                aria-pressed={severity === level}
+                onClick={() => rank(severity === level ? 'All severities' : level)}
+              >
+                {level}
+                <span>{counts[index]}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+      <div className="panel timeline">
+        <h2>
+          <History /> Recent activity
+        </h2>
+        {!recent.length && <p>Incident updates will appear here.</p>}
+        {recent.map(({ item, event }, index) => (
+          <button
+            key={item._id + '-' + index}
+            className={item.severity}
+            disabled={loading}
+            onClick={() => edit(item)}
+            title={item.title}
+          >
+            <span>{item.service}</span>
+            <time>
+              {new Date(event.at).toLocaleString('en-GB', {
+                day: 'numeric',
+                month: 'short',
+                hour: '2-digit',
+                minute: '2-digit',
+              })}
+            </time>
+            <small>{item.title}</small>
+            <small>{event.message}</small>
+          </button>
+        ))}
+      </div>
+    </aside>
+  );
+}
+
 function Desk() {
   const [sort, setSort] = useState({ field: 'Updated', descending: true });
   function sortBy(field) {
@@ -246,6 +335,7 @@ function Desk() {
   const [item, edit] = useState(null);
   const [query, search] = useState('');
   const searchInput = useRef(null);
+  const queue = useRef(null);
   const [status, filter] = useState('All statuses');
   const [severity, rank] = useState('All severities');
   const [updated, setUpdated] = useState(null);
@@ -327,12 +417,29 @@ function Desk() {
               </button>
             ))}
           </div>
-          <aside>{demo ? 'Demo · temporary data' : 'Cloud operations'}</aside>
+          <aside>
+            <Cloud />
+            {demo ? 'Demo · temporary data' : 'Cloud operations'}
+          </aside>
           <ThemeButton />
         </header>
       </nav>
       <main>
         <header className="heading">
+          <svg
+            className="waves"
+            viewBox="0 0 960 200"
+            preserveAspectRatio="none"
+            aria-hidden="true"
+          >
+            {Array.from({ length: 29 }, (_, n) => (
+              <path
+                key={n}
+                d={`M0 ${128 + n * 2} C180 180 234 ${12 + n * 6} 410 ${61 + n * 3}
+                S610 ${180 - n * 4} 750 ${85 - n * 2} S935 ${75 + n * 3} 1020 120`}
+              />
+            ))}
+          </svg>
           <div className="title">
             <h1>{catalog ? 'Services' : 'Incident overview'}</h1>
             <small role="status">
@@ -374,106 +481,131 @@ function Desk() {
                   <small>
                     of {total} {unit}
                   </small>
-                  <svg className="ring" viewBox="0 0 44 44" aria-hidden="true">
-                    <circle cx="22" cy="22" r="18" />
-                    {n > 0 && (
-                      <circle
-                        cx="22"
-                        cy="22"
-                        r="18"
-                        pathLength="100"
-                        strokeDasharray={`${(100 * n) / total} 100`}
-                      />
-                    )}
-                  </svg>
+                  <div className="meter" aria-hidden="true">
+                    <span style={{ width: total ? `${(100 * n) / total}%` : 0 }} />
+                  </div>
                 </article>
               ))}
             </section>
-            <div className="panel">
-              {catalog ? (
-                services.map((name) => (
-                  <div className="service" key={name}>
-                    <Server />
-                    <span>{name}</span>
-                    <aside>{active.filter((i) => i.service === name).length} active</aside>
-                  </div>
-                ))
-              ) : (
-                <>
-                  <div className="tools">
-                    <label className="search">
-                      <Search />
-                      <input
-                        ref={searchInput}
-                        aria-label="Search"
-                        placeholder="Search incidents, services or owners"
-                        value={query}
-                        onChange={(e) => search(e.target.value)}
-                      />
-                    </label>
-                    <Select
-                      aria-label="Filter status"
-                      items={['All statuses', ...stages]}
-                      value={status}
-                      onChange={(e) => filter(e.target.value)}
-                    />
-                    <Select
-                      aria-label="Filter severity"
-                      items={['All severities', ...levels]}
-                      value={severity}
-                      onChange={(e) => rank(e.target.value)}
-                    />
-                    {hasFilters && (
-                      <button type="button" className="clear-filters" onClick={clearFilters}>
-                        <X /> Clear filters
-                      </button>
-                    )}
-                  </div>
-                  <div className="line head">
-                    <span>Incident / Service</span>
-                    {sortButton('Severity')}
-                    <span>Status</span>
-                    <span>Owner</span>
-                    {sortButton('Updated')}
-                  </div>
-                  {visible.map((i) => (
-                    <button disabled={loading} key={i._id} className="line" onClick={() => edit(i)}>
-                      <span>
-                        {i.title}
-                        <small>{i.service}</small>
-                      </span>
-                      <span>
-                        <mark className={i.severity}>{i.severity}</mark>
-                      </span>
-                      <span className={'state ' + i.status}>{i.status}</span>
-                      <Owner name={i.owner} />
-                      <time title={new Date(i.updatedAt).toLocaleString()}>
-                        {new Date(i.updatedAt).toLocaleString('en-GB', {
-                          day: 'numeric',
-                          month: 'short',
-                          hour: '2-digit',
-                          minute: '2-digit',
-                        })}
-                      </time>
-                      <ChevronRight />
-                    </button>
-                  ))}
-                  {visible.length > 0 && (
-                    <div className="count" role="status">
-                      Showing {visible.length} of {incidents.length}{' '}
-                      {incidents.length === 1 ? 'incident' : 'incidents'}
+            <div className={catalog ? 'catalog' : 'workspace'}>
+              <div className="panel records" ref={queue} tabIndex={-1}>
+                <header className="panel-title">
+                  <h2>
+                    {catalog ? <Server /> : <ListFilter />}
+                    {catalog ? 'Service directory' : 'Incident queue'}
+                  </h2>
+                  <span>{catalog ? services.length : visible.length}</span>
+                </header>
+                {catalog ? (
+                  services.map((name) => (
+                    <div className="service" key={name}>
+                      <Server />
+                      <span>{name}</span>
+                      <aside className={affected.has(name) ? 'Open' : 'Resolved'}>
+                        {active.filter((i) => i.service === name).length} active
+                      </aside>
                     </div>
-                  )}
-                </>
-              )}
-              {!loading && (!services.length || (!catalog && !visible.length)) && (
-                <p className="empty">
-                  {!services.length
-                    ? 'Add your first service to start tracking incidents.'
-                    : incidents.length
-                      ? 'No matching incidents. Try clearing the filters.'
-                      : 'Create an incident to start tracking it.'}
-                </p>
+                  ))
+                ) : (
+                  <>
+                    <div className="tools">
+                      <label className="search">
+                        <Search />
+                        <input
+                          ref={searchInput}
+                          aria-label="Search"
+                          placeholder="Search incidents, services or owners"
+                          value={query}
+                          onChange={(e) => search(e.target.value)}
+                        />
+                      </label>
+                      <Select
+                        aria-label="Filter status"
+                        items={['All statuses', ...stages]}
+                        value={status}
+                        onChange={(e) => filter(e.target.value)}
+                      />
+                      <Select
+                        aria-label="Filter severity"
+                        items={['All severities', ...levels]}
+                        value={severity}
+                        onChange={(e) => rank(e.target.value)}
+                      />
+                      {hasFilters && (
+                        <button type="button" className="clear-filters" onClick={clearFilters}>
+                          <X /> Clear filters
+                        </button>
+                      )}
+                    </div>
+                    <div className="line head">
+                      <span>Incident / Service</span>
+                      {sortButton('Severity')}
+                      <span>Status</span>
+                      <span>Owner</span>
+                      {sortButton('Updated')}
+                    </div>
+                    {visible.map((i) => (
+                      <button
+                        disabled={loading}
+                        key={i._id}
+                        className="line"
+                        onClick={() => edit(i)}
+                      >
+                        <span>
+                          {i.title}
+                          <small>
+                            <Server />
+                            {i.service}
+                          </small>
+                        </span>
+                        <span>
+                          <mark className={i.severity}>{i.severity}</mark>
+                        </span>
+                        <span className={'state ' + i.status}>{i.status}</span>
+                        <Owner name={i.owner} />
+                        <time title={new Date(i.updatedAt).toLocaleString()}>
+                          {new Date(i.updatedAt).toLocaleString('en-GB', {
+                            day: 'numeric',
+                            month: 'short',
+                            hour: '2-digit',
+                            minute: '2-digit',
+                          })}
+                        </time>
+                        <ChevronRight />
+                      </button>
+                    ))}
+                    {visible.length > 0 && (
+                      <div className="count" role="status">
+                        Showing {visible.length} of {incidents.length}{' '}
+                        {incidents.length === 1 ? 'incident' : 'incidents'}
+                      </div>
+                    )}
+                  </>
+                )}
+                {!loading && (!services.length || (!catalog && !visible.length)) && (
+                  <p className="empty">
+                    {!services.length
+                      ? 'Add your first service to start tracking incidents.'
+                      : incidents.length
+                        ? 'No matching incidents. Try clearing the filters.'
+                        : 'Create an incident to start tracking it.'}
+                  </p>
+                )}
+              </div>
+              {!catalog && (
+                <Insights
+                  incidents={incidents}
+                  severity={severity}
+                  rank={(level) => {
+                    rank(level);
+                    if (window.matchMedia('(max-width: 1190px)').matches) {
+                      queue.current.focus({ preventScroll: true });
+                      queue.current.scrollIntoView({ block: 'start' });
+                    }
+                  }}
+                  edit={edit}
+                  loading={loading}
+                />
               )}
             </div>
           </>
