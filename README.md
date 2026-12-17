@@ -34,7 +34,7 @@ The local script downloads MongoDB 7.0.24 (about 600 MB on Windows) on first use
 
 1. Add a service such as payments-api. Service names are trimmed, lowercased and unique.
 2. Create an incident with a title, severity and owner. It starts Open.
-3. Search by service, title or owner. Combine status and severity filters. Select a row to update it, supply a note and review activity history.
+3. Search by service, title or owner. Combine status and severity filters. **Clear filters** resets all three controls and returns focus to Search. Select a row to update it, supply a note and review activity history.
 4. Resolve the incident. The affected service count drops only when its last active incident closes. Reopen by changing status or delete with confirmation.
 5. Refresh other tabs before editing. If a conflict occurs, close the dialog, refresh and reapply the change.
 
@@ -134,6 +134,7 @@ The first Code0 review used the Frigga VS Code extension with Codex as its provi
 | --- | --- | --- | --- |
 | Review concurrent incident edits and deletes | Code0 recommended retaining atomic revision checks and strengthening concurrency coverage. The existing checks were retained. | Inspected the ID and revision predicates in `server/store.js` and reran `npm run test:db`. | Both adapters rejected stale edits and deletes. Only one concurrent reopen appended history. All 16 API tests and the restart test passed. |
 | Test rejected updates and deletes | Kept Code0’s eight new scenarios in `server/api.test.js`. They compare incidents before and after each rejected request. | Code0 ran the memory tests and skipped MongoDB. A separate review checked the diff and ran `npm run test:db`. | Both adapters returned HTTP 400 for malformed IDs and missing, negative or fractional revisions. Incident data stayed unchanged. |
+| Clear incident filters | Code0 implemented the reset in Normal mode using existing React state and a ref for keyboard focus. Windows blocked its on-disk build, so it checked compilation in memory. | A separate `npm run build` succeeded on disk. Playwright tested each filter alone and all three together at 360 and 1366 px, using clicks and keyboard activation. | All eight checks restored the six demo incidents, preserved the metrics, hid the button and returned focus to Search without horizontal overflow. |
 
 ## Scope and limitations
 

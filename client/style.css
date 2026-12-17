@@ -241,6 +241,13 @@ em {
 .service {
   padding: 18px 21px;
 }
+.tools {
+  flex-wrap: wrap;
+}
+.clear-filters {
+  justify-content: center;
+  white-space: nowrap;
+}
 .search {
   position: relative;
   margin-right: auto;
@@ -419,6 +426,9 @@ details {
   }
   .tools select {
     flex: 1 1 135px;
+  }
+  .clear-filters {
+    flex-basis: 100%;
   }
   .line {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);

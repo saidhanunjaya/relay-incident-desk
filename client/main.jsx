@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { createRoot } from 'react-dom/client';
 import {
   Activity,
@@ -176,6 +176,7 @@ function Desk() {
   const [loading, setLoading] = useState(true);
   const [item, edit] = useState(null);
   const [query, search] = useState('');
+  const searchInput = useRef(null);
   const [status, filter] = useState('All statuses');
   const [severity, rank] = useState('All severities');
   const [updated, setUpdated] = useState(null);
@@ -200,6 +201,14 @@ function Desk() {
   const { services, incidents, demo } = data;
   const active = incidents.filter((i) => i.status !== 'Resolved');
   const affected = new Set(active.map((i) => i.service));
+  const hasFilters = query.trim() !== '' || status !== 'All statuses' || severity !== 'All severities';
+  function clearFilters() {
+    search('');
+    filter('All statuses');
+    rank('All severities');
+    searchInput.current?.focus();
+  }
+
   const visible = incidents.filter(
     (i) =>
       (status === 'All statuses' || i.status === status) &&
@@ -298,6 +307,7 @@ function Desk() {
                     <label className="search">
                       <Search />
                       <input
+                        ref={searchInput}
                         aria-label="Search"
                         placeholder="Search incidents, services or owners"
                         value={query}
@@ -316,6 +326,11 @@ function Desk() {
                       value={severity}
                       onChange={(e) => rank(e.target.value)}
                     />
+                    {hasFilters && (
+                      <button type="button" className="clear-filters" onClick={clearFilters}>
+                        Clear filters
+                      </button>
+                    )}
                   </div>
                   <div className="line head">
                     <span>Incident / Service</span>
