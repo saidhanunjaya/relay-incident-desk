@@ -2,6 +2,9 @@ import React, { useState, useEffect, useRef } from 'react';
 import { createRoot } from 'react-dom/client';
 import {
   Activity,
+  ChartNoAxesCombined,
+  Columns3,
+  List,
   History,
   ChartPie,
   ListFilter,
@@ -25,6 +28,9 @@ import {
 } from 'lucide-react';
 import '@fontsource-variable/inter/index.css';
 import './style.css';
+import Analytics from './Analytics.jsx';
+import Board from './Board';
+import './views.css';
 const stages = ['Open', 'Investigating', 'Resolved'];
 const levels = ['Critical', 'High', 'Medium', 'Low'];
 async function api(path, method = 'GET', body) {
@@ -339,7 +345,9 @@ function Desk() {
   const [status, filter] = useState('All statuses');
   const [severity, rank] = useState('All severities');
   const [updated, setUpdated] = useState(null);
-  const [catalog, toggle] = useState(false);
+  const [page, navigate] = useState('Incidents');
+  const [board, setBoard] = useState(false);
+  const catalog = page === 'Services';
   async function refresh() {
     setLoading(true);
     try {
@@ -410,10 +418,14 @@ function Desk() {
             <Activity /> Relay
           </b>
           <div className="tabs">
-            {['Incidents', 'Services'].map((title, i) => (
-              <button key={title} aria-pressed={catalog === !!i} onClick={() => toggle(!!i)}>
-                {i ? <Server /> : <Layers />}
-                {title} <em>{updated ? (i ? services.length : incidents.length) : '–'}</em>
+            {[
+              ['Incidents', Layers, incidents.length],
+              ['Services', Server, services.length],
+              ['Analytics', ChartNoAxesCombined],
+            ].map(([title, Icon, count]) => (
+              <button key={title} aria-pressed={page === title} onClick={() => navigate(title)}>
+                <Icon />
+                {title} {count !== undefined && <em>{updated ? count : '–'}</em>}
               </button>
             ))}
           </div>
@@ -441,7 +453,7 @@ function Desk() {
             ))}
           </svg>
           <div className="title">
-            <h1>{catalog ? 'Services' : 'Incident overview'}</h1>
+            <h1>{page === 'Incidents' ? 'Incident overview' : page}</h1>
             <small role="status">
               {loading
                 ? 'Loading dashboard…'
@@ -487,127 +499,155 @@ function Desk() {
                 </article>
               ))}
             </section>
-            <div className={catalog ? 'catalog' : 'workspace'}>
-              <div className="panel records" ref={queue} tabIndex={-1}>
-                <header className="panel-title">
-                  <h2>
-                    {catalog ? <Server /> : <ListFilter />}
-                    {catalog ? 'Service directory' : 'Incident queue'}
-                  </h2>
-                  <span>{catalog ? services.length : visible.length}</span>
-                </header>
-                {catalog ? (
-                  services.map((name) => (
-                    <div className="service" key={name}>
-                      <Server />
-                      <span>{name}</span>
-                      <aside className={affected.has(name) ? 'Open' : 'Resolved'}>
-                        {active.filter((i) => i.service === name).length} active
-                      </aside>
-                    </div>
-                  ))
-                ) : (
-                  <>
-                    <div className="tools">
-                      <label className="search">
-                        <Search />
-                        <input
-                          ref={searchInput}
-                          aria-label="Search"
-                          placeholder="Search incidents, services or owners"
-                          value={query}
-                          onChange={(e) => search(e.target.value)}
-                        />
-                      </label>
-                      <Select
-                        aria-label="Filter status"
-                        items={['All statuses', ...stages]}
-                        value={status}
-                        onChange={(e) => filter(e.target.value)}
-                      />
-                      <Select
-                        aria-label="Filter severity"
-                        items={['All severities', ...levels]}
-                        value={severity}
-                        onChange={(e) => rank(e.target.value)}
-                      />
-                      {hasFilters && (
-                        <button type="button" className="clear-filters" onClick={clearFilters}>
-                          <X /> Clear filters
+            {page === 'Analytics' ? (
+              <Analytics
+                incidents={incidents}
+                active={active}
+                updated={updated}
+                edit={edit}
+                loading={loading}
+              />
+            ) : (
+              <div className={catalog ? 'catalog' : board ? 'board-view' : 'workspace'}>
+                <div className="panel records" ref={queue} tabIndex={-1}>
+                  <header className="panel-title">
+                    <h2>
+                      {catalog ? <Server /> : <ListFilter />}
+                      {catalog ? 'Service directory' : 'Incident queue'}
+                    </h2>
+                    <span>{catalog ? services.length : visible.length}</span>
+                    {!catalog && (
+                      <div className="switcher" role="group" aria-label="Incident view">
+                        <button aria-pressed={!board} onClick={() => setBoard(false)}>
+                          <List />
+                          List
                         </button>
-                      )}
-                    </div>
-                    <div className="line head">
-                      <span>Incident / Service</span>
-                      {sortButton('Severity')}
-                      <span>Status</span>
-                      <span>Owner</span>
-                      {sortButton('Updated')}
-                    </div>
-                    {visible.map((i) => (
-                      <button
-                        disabled={loading}
-                        key={i._id}
-                        className="line"
-                        onClick={() => edit(i)}
-                      >
-                        <span>
-                          {i.title}
-                          <small>
-                            <Server />
-                            {i.service}
-                          </small>
-                        </span>
-                        <span>
-                          <mark className={i.severity}>{i.severity}</mark>
-                        </span>
-                        <span className={'state ' + i.status}>{i.status}</span>
-                        <Owner name={i.owner} />
-                        <time title={new Date(i.updatedAt).toLocaleString()}>
-                          {new Date(i.updatedAt).toLocaleString('en-GB', {
-                            day: 'numeric',
-                            month: 'short',
-                            hour: '2-digit',
-                            minute: '2-digit',
-                          })}
-                        </time>
-                        <ChevronRight />
-                      </button>
-                    ))}
-                    {visible.length > 0 && (
-                      <div className="count" role="status">
-                        Showing {visible.length} of {incidents.length}{' '}
-                        {incidents.length === 1 ? 'incident' : 'incidents'}
+                        <button aria-pressed={board} onClick={() => setBoard(true)}>
+                          <Columns3 />
+                          Board
+                        </button>
                       </div>
                     )}
-                  </>
-                )}
-                {!loading && (!services.length || (!catalog && !visible.length)) && (
-                  <p className="empty">
-                    {!services.length
-                      ? 'Add your first service to start tracking incidents.'
-                      : incidents.length
-                        ? 'No matching incidents. Try clearing the filters.'
-                        : 'Create an incident to start tracking it.'}
-                  </p>
+                  </header>
+                  {catalog ? (
+                    services.map((name) => (
+                      <div className="service" key={name}>
+                        <Server />
+                        <span>{name}</span>
+                        <aside className={affected.has(name) ? 'Open' : 'Resolved'}>
+                          {active.filter((i) => i.service === name).length} active
+                        </aside>
+                      </div>
+                    ))
+                  ) : (
+                    <>
+                      <div className="tools">
+                        <label className="search">
+                          <Search />
+                          <input
+                            ref={searchInput}
+                            aria-label="Search"
+                            placeholder="Search incidents, services or owners"
+                            value={query}
+                            onChange={(e) => search(e.target.value)}
+                          />
+                        </label>
+                        <Select
+                          aria-label="Filter status"
+                          items={['All statuses', ...stages]}
+                          value={status}
+                          onChange={(e) => filter(e.target.value)}
+                        />
+                        <Select
+                          aria-label="Filter severity"
+                          items={['All severities', ...levels]}
+                          value={severity}
+                          onChange={(e) => rank(e.target.value)}
+                        />
+                        {hasFilters && (
+                          <button type="button" className="clear-filters" onClick={clearFilters}>
+                            <X /> Clear filters
+                          </button>
+                        )}
+                      </div>
+                      {board ? (
+                        <Board stages={stages} incidents={visible} loading={loading} edit={edit} />
+                      ) : (
+                        <>
+                          <div className="line head">
+                            <span>Incident / Service</span>
+                            {sortButton('Severity')}
+                            <span>Status</span>
+                            <span>Owner</span>
+                            {sortButton('Updated')}
+                          </div>
+                          {visible.map((i) => (
+                            <button
+                              disabled={loading}
+                              key={i._id}
+                              className="line"
+                              onClick={() => edit(i)}
+                            >
+                              <span>
+                                {i.title}
+                                <small>
+                                  <Server />
+                                  {i.service}
+                                </small>
+                              </span>
+                              <span>
+                                <mark className={i.severity}>{i.severity}</mark>
+                              </span>
+                              <span className={'state ' + i.status}>{i.status}</span>
+                              <Owner name={i.owner} />
+                              <time title={new Date(i.updatedAt).toLocaleString()}>
+                                {new Date(i.updatedAt).toLocaleString('en-GB', {
+                                  day: 'numeric',
+                                  month: 'short',
+                                  hour: '2-digit',
+                                  minute: '2-digit',
+                                })}
+                              </time>
+                              <ChevronRight />
+                            </button>
+                          ))}
+                        </>
+                      )}
+                      {visible.length > 0 && (
+                        <div className="count" role="status">
+                          Showing {visible.length} of {incidents.length}{' '}
+                          {incidents.length === 1 ? 'incident' : 'incidents'}
+                        </div>
+                      )}
+                    </>
+                  )}
+                  {!loading && (!services.length || (!catalog && !visible.length)) && (
+                    <p className="empty">
+                      {!services.length
+                        ? 'Add your first service to start tracking incidents.'
+                        : incidents.length
+                          ? 'No matching incidents. Try clearing the filters.'
+                          : 'Create an incident to start tracking it.'}
+                    </p>
+                  )}
+                </div>
+                {!catalog && !board && (
+                  <Insights
+                    incidents={incidents}
+                    severity={severity}
+                    rank={(level) => {
+                      rank(level);
+                      if (window.matchMedia('(max-width: 1190px)').matches) {
+                        queue.current.focus({ preventScroll: true });
+                        queue.current.scrollIntoView({ block: 'start' });
+                      }
+                    }}
+                    edit={edit}
+                    loading={loading}
+                  />
                 )}
               </div>
-              {!catalog && (
-                <Insights
-                  incidents={incidents}
-                  severity={severity}
-                  rank={(level) => {
-                    rank(level);
-                    if (window.matchMedia('(max-width: 1190px)').matches) {
-                      queue.current.focus({ preventScroll: true });
-                      queue.current.scrollIntoView({ block: 'start' });
-                    }
-                  }}
-                  edit={edit}
-                  loading={loading}
-                />
-              )}
-            </div>
+            )}
           </>
         )}
       </main>

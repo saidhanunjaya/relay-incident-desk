@@ -10,6 +10,12 @@ Switch between Incidents and Services in the top navigation. The moon button tog
 
 The severity chart counts all incidents, including resolved ones. Choose a severity in its legend to filter the queue. Select it again to remove that filter. Recent activity lists the four newest history entries across incidents. Select an entry to open the incident and review its history. Both panels reflect the latest dashboard refresh.
 
+### Board and analytics
+
+Switch from List to [Board](docs/board.png) to group the filtered queue by status. Drag a card to another column or open it with a tap or keyboard and select a status. The change takes effect only after adding a note and saving. Closing the editor cancels the move.
+
+[Analytics](docs/analytics.png) counts new incidents and subsequent history entries by local calendar day over 7, 14 or 30 days. Select a day for exact counts. Deleted records and their history are excluded. Service impact and owner workload always show currently active incidents, independent of the date range. Expand any group to open an incident.
+
 ## API demonstration
 
 ![Five requests from a local Express walkthrough, using temporary storage and selected response fields](docs/demo.gif)
@@ -60,6 +66,7 @@ flowchart LR
 ```text
 Relay/
   client/               React dashboard, styles, HTML and icon
+  tests/                Activity and workload calculation tests
   server/
     index.js            Express startup and demo records
     app.js              HTTP routes, validation and error responses
@@ -116,6 +123,8 @@ Run `npm run test:db` for both adapters and the restart check. This launches an 
 | Windows, Node 22.18.0 | Clean npm ci and Vite build passed |
 | npm test without a database URI | 16 passed (15 scenarios and their parent test), MongoDB suite skipped |
 | npm run test:db | 32 passed across both adapters (30 scenarios and two parent tests), zero skips, plus one restart test passed |
+| node --test tests/analytics.test.js | 3 passed covering local midnight, empty periods and workload ranking |
+| Playwright board and analytics | Verified cancelled and saved card moves with demo data, time range selection, service details and responsive layouts at seven widths from 320 to 1366 px |
 | npm run walkthrough | 201, 201, 200, 409, 200 |
 | Playwright using demo data | Checked service registration, incident creation, status changes, history, search, filters, empty state, deletion and recovery from an interrupted load. Used 360 px and desktop viewports. |
 | npm audit | Three critical findings before upgrades, zero reported afterward |
