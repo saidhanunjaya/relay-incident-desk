@@ -1,6 +1,18 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { timing, clock, health, performanceStats, matches, csv } from '../client/operations.js';
+import { resolution } from '../client/utils/operations.js';
+test('structured status takes precedence over display text', () => {
+  const history = [{ status: 'Resolved', message: 'Restored', at: '2026-01-02T00:00:00Z' }];
+  assert.equal(resolution({ status: 'Resolved', history }), Date.parse(history[0].at));
+});
+import {
+  timing,
+  clock,
+  health,
+  performanceStats,
+  matches,
+  csv,
+} from '../client/utils/operations.js';
 
 const start = new Date(2026, 11, 17, 23, 59, 59, 999);
 const hour = 3600000;

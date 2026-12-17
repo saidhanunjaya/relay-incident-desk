@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Performance } from './Operations.jsx';
 import { Activity, Server, UsersRound, ChevronRight } from 'lucide-react';
-import { dailyActivity, groupByField } from './analytics.js';
+import { dailyActivity, groupByField } from './utils/analytics.js';
 
 function ActivityChart({ incidents, updated }) {
   const [days, setDays] = useState(7);

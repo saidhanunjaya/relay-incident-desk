@@ -1,0 +1,21 @@
+services:
+  relay:
+    build: .
+    ports:
+      - "127.0.0.1:4000:4000"
+    environment:
+      MONGODB_URI: mongodb://mongo:27017/relay
+    depends_on:
+      mongo:
+        condition: service_healthy
+  mongo:
+    image: mongo:7.0
+    volumes:
+      - relay-data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 5s
+      timeout: 4s
+      retries: 15
+volumes:
+  relay-data:

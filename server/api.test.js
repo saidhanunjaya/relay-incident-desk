@@ -60,6 +60,9 @@ async function exercise(t, memory) {
     await call('POST', 'services', 400, { name: {} });
     await call('POST', 'services', 400, { name: 'İ'.repeat(40) });
   });
+  await t.test('health reports the active storage mode', async () => {
+    assert.deepEqual(await call('GET', 'health', 200), { status: 'ok', demo: memory });
+  });
   const item = await call('POST', 'incidents', 201, fields);
   assert.equal(item.status, 'Open');
   const path = 'incidents/' + item._id;
@@ -100,6 +103,10 @@ async function exercise(t, memory) {
     });
     const saved = await call('PUT', path, 200, change);
     assert.equal(saved.history.length, 2);
+    assert.deepEqual(
+      saved.history.map((entry) => entry.status),
+      ['Open', 'Resolved'],
+    );
     assert.equal(saved.revision, 1);
     assert.equal((await call('GET', 'desk', 200)).incidents[0].status, 'Resolved');
   });

@@ -1,5 +1,9 @@
 # Relay · Cloud incident management dashboard
 
+[Watch the 1 min 45 sec walkthrough](docs/walkthrough.mp4) · [OpenAPI specification](docs/openapi.yaml) · [CI workflow](.github/workflows/ci.yml)
+
+The video combines screenshots of Relay running with fictional incidents and synthetic narration. Download the MP4 if GitHub does not preview it.
+
 **Tagarety Yogesh Sai Dhanunjaya** · Frigga Cloud Software Developer Intern assessment
 
 When several services fail together, an on-call engineer needs to know what is affected, who owns each issue and which fixes have been tried. Relay keeps a small team's service list and incident history in one place.
@@ -15,6 +19,10 @@ Use the collapsible sidebar or mobile bottom navigation to switch views. The moo
 - **Services** labels a service Critical if it has an active critical incident, Degraded for other active incidents, or No active incidents otherwise. Select a service to inspect its queue.
 - The bell lists critical or overdue incidents and recently updated records. **Activity** shows timestamped history across retained incidents. Open a record to see its duration, edit fields and add a note.
 - Visible tabs refresh every 30 seconds and when brought back into view. Browsers supporting BroadcastChannel also request fresh data after another same-origin tab saves. Open drafts stay intact, and a revision mismatch warns the editor.
+
+### Incident postmortems
+
+Open a resolved incident to prepare a report. Add the root cause, resolution and prevention notes, then print or choose **Save as PDF**. The report includes the timeline and service target result. Report notes are temporary and are not saved to MongoDB. New history entries record status separately. Older entries fall back to their message text for resolution metrics.
 
 ### Resolution metrics
 
@@ -46,6 +54,10 @@ npm run local
 
 The local script downloads MongoDB 7.0.24 (about 600 MB on Windows) on first use, launches a loopback database with WiredTiger storage in .relay-data, runs the API tests against an isolated database, then starts the application. Wait for the Relay address and open http://127.0.0.1:4000. Ctrl+C stops the server. The first launch needs internet access unless a trusted MongoDB 7.0.24 executable is already available. To reuse one, set `MONGOMS_SYSTEM_BINARY` to its absolute path in the ignored .env file. The local verification used this option after a separate binary download failed. Keep the generated package-lock.json for reproducible installs.
 
+### Docker Compose
+
+With Docker running and port 4000 free, run `docker compose up --build` and open http://127.0.0.1:4000. MongoDB uses a named volume and stays on the Compose network. Stop with `docker compose down` to retain data. Compose configuration validation passed locally. Container startup remains unverified.
+
 ### Other ways to start
 
 - **Existing MongoDB** — after installation and build, run `npm start`. The default is mongodb://127.0.0.1:27017/relay. To change it, copy .env.example to .env and set MONGODB_URI. Never commit credentials.
@@ -62,7 +74,7 @@ The local script downloads MongoDB 7.0.24 (about 600 MB on Windows) on first use
 
 ## Architecture
 
-React 18 and Lucide render the desk and editor in client/main.jsx. Vite bundles the client. Express serves the build and JSON from one origin. server/app.js validates requests and selects allowed fields. server/store.js defines Mongoose schemas and provides MongoDB and temporary adapters. server/index.js selects the adapter at startup.
+React 18 and Lucide render the desk and editor in client/App.jsx and client/components. The main.jsx entry mounts App, hooks/useDesk coordinates state, services/api handles HTTP and utils holds calculations. Vite bundles the client. Express serves the build and JSON from one origin. server/app.js validates requests and selects allowed fields. server/store.js defines Mongoose schemas and provides MongoDB and temporary adapters. server/index.js selects the adapter at startup.
 
 ```mermaid
 flowchart LR
@@ -78,9 +90,12 @@ flowchart LR
 ```text
 Relay/
   client/               React dashboard, styles, HTML and icon
+  e2e/                  Playwright scenarios and isolated server
   tests/                Activity and workload calculation tests
   server/
-    index.js            Express startup and demo records
+    index.js            Express startup
+    demo.js             Shared fictional data for preview and browser tests
+
     app.js              HTTP routes, validation and error responses
     store.js            Schemas and storage adapters
     local.js            Local MongoDB launcher
@@ -100,6 +115,7 @@ Send JSON with `Content-Type: application/json`. The body limit is 16 KB. IDs ar
 
 | Endpoint | Purpose |
 | --- | --- |
+| GET /api/health | 200 with status and demo flag, or 503 when storage is unavailable |
 | GET /api/desk | 200 · Services, latest-updated incidents and demo flag |
 | POST /api/services | 201 · Register a unique name (1–40 characters) |
 | POST /api/incidents | 201 · Create with title (4–100), registered service, severity and owner (1–50) |
@@ -133,10 +149,10 @@ Run `npm run test:db` for both adapters and the restart check. This launches an 
 | Check | Observed result |
 | --- | --- |
 | Windows, Node 22.18.0 | Clean npm ci and Vite build passed |
-| npm test without a database URI | 16 passed (15 scenarios and their parent test), MongoDB suite skipped |
-| npm run test:db | 32 passed across both adapters (30 scenarios and two parent tests), zero skips, plus one restart test passed |
+| npm test without a database URI | 26 passed including analytics and operations, MongoDB suite skipped |
+| npm run test:db | 34 passed across both adapters (32 scenarios and two parent tests), zero skips, plus one restart test passed |
 | node --test tests/analytics.test.js | 3 passed covering local midnight, empty periods and workload ranking |
-| node --test tests/operations.test.js | 5 passed covering timing, reopening, service health, combined filters and CSV escaping |
+| node --test tests/operations.test.js | 6 passed covering timing, reopening, service health, combined filters and CSV escaping |
 | Playwright operations checks | Verified keyboard command selection, filtered CSV download, service navigation, notifications and a two-tab change warning that preserved the draft. |
 | Playwright board and analytics | Verified cancelled and saved card moves with demo data, time range selection, service details and responsive layouts at seven widths from 320 to 1366 px |
 | npm run walkthrough | 201, 201, 200, 409, 200 |
@@ -147,7 +163,21 @@ The driver was present through both Mongoose and mongodb-memory-server-core. The
 
 ### Reproducing individual checks
 
-Run `npm test` for Express tests using Node's test runner and the memory adapter. The MongoDB suite is skipped unless TEST_MONGODB_URI is supplied. The local launcher supplies it automatically. Use only a development instance with permission to create and drop an isolated relay_test database. The suite creates a random database and removes that database after testing.
+After `npm ci`, run these checks from the repository root. The browser suite starts a separate in-memory server on port 4399. The database command requires a MongoDB binary or a first-run download.
+
+```sh
+npm run format:check
+npm run lint
+npm run build
+npm test
+npm run test:db
+npx playwright install chromium
+npm run test:e2e
+```
+
+On Windows with Chrome installed, set `$env:RELAY_BROWSER="chrome"` in PowerShell to use Chrome instead of downloading Chromium. GitHub Actions uses Node 22, a MongoDB service and Chromium on pushes and pull requests. Run the restart check locally with `npm run test:db`.
+
+Run `npm test` for analytics, operations and Express tests using Node's test runner and the memory adapter. The MongoDB suite is skipped unless TEST_MONGODB_URI is supplied. The local launcher supplies it automatically. Use only a development instance with permission to create and drop an isolated relay_test database. The suite creates a random database and removes that database after testing.
 
 For a manual persistence check, add a service and incident, stop the local launcher, restart it and verify the incident remains. Try the same incident in two tabs to check stale writes. Use only fictional data in screenshots. With the server running on port 4000, Windows users can run `./Capture-Windows.ps1` in PowerShell to capture docs/overview.png in Edge.
 

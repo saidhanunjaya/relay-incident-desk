@@ -5,7 +5,8 @@ export function resolution(item) {
   if (item.status !== 'Resolved') return null;
   let end = null;
   for (const event of item.history) {
-    if (event.message.startsWith('Resolved · ')) end ??= Date.parse(event.at);
+    if (event.status ? event.status === 'Resolved' : event.message.startsWith('Resolved · '))
+      end ??= Date.parse(event.at);
     else end = null;
   }
   return end;
@@ -58,6 +59,7 @@ export function matches(item, filters) {
 function quote(value) {
   const text = String(value);
   // Prevent spreadsheet programs from treating operator input as a formula.
+  // eslint-disable-next-line no-control-regex -- spreadsheet prefixes can include control bytes
   const safe = /^[\s\u0000-\u001f]*[=+@-]/.test(text) ? "'" + text : text;
   return '"' + safe.replaceAll('"', '""') + '"';
 }

@@ -28,6 +28,17 @@ export function appFor(store, demo = false) {
   app.use(express.static('client/dist'));
   const route = (handler) => (req, res, next) => handler(req, res).catch(next);
   app.get(
+    '/api/health',
+    route(async (req, res) => {
+      try {
+        await store.ping();
+        res.json({ status: 'ok', demo });
+      } catch {
+        res.status(503).json({ error: 'Storage unavailable.' });
+      }
+    }),
+  );
+  app.get(
     '/api/desk',
     route(async (req, res) => {
       const services = await store.services();
@@ -72,6 +83,7 @@ export function appFor(store, demo = false) {
             {
               at: new Date(),
               message: 'Incident opened',
+              status: 'Open',
             },
           ],
         }),
@@ -104,6 +116,7 @@ export function appFor(store, demo = false) {
         {
           at: new Date(),
           message: status + ' · ' + message,
+          status,
         },
       );
       check(result, conflict, 409);
@@ -122,7 +135,7 @@ export function appFor(store, demo = false) {
       error: 'Route not found.',
     }),
   );
-  app.use((error, req, res, next) => {
+  app.use((error, req, res, _next) => {
     if (error.name === 'ValidationError')
       return res.status(400).json({ error: 'Invalid record fields.' });
     if (error.code === 11000)

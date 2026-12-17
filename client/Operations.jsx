@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef, useSyncExternalStore } from 'react';
 import { Bell, ChevronRight, Search, Server, Timer, X, History, CheckCircle2 } from 'lucide-react';
-import { clock, health, performanceStats, targets, timing } from './operations';
+import { clock, health, performanceStats, targets, timing } from './utils/operations.js';
 
 // All mounted countdowns share one timer.
 const listeners = new Set();
@@ -201,10 +201,8 @@ export function Palette({ close, actions }) {
               const next =
                 (current + (e.key === 'ArrowUp' ? -1 : 1) + results.length) % results.length;
               select(next);
-              e.currentTarget
-                .closest('dialog')
-                .querySelectorAll('.choice')
-                [next].scrollIntoView({ block: 'nearest' });
+              const choices = e.currentTarget.closest('dialog').querySelectorAll('.choice');
+              choices[next].scrollIntoView({ block: 'nearest' });
             }
           }}
         />

@@ -1,0 +1,127 @@
+openapi: 3.0.3
+info:
+  title: Relay API
+  version: 1.0.0
+servers:
+  - url: http://127.0.0.1:4000/api
+paths:
+  /health:
+    get:
+      summary: Check storage availability
+      responses:
+        '200': {description: Storage is available}
+        '503': {description: Storage unavailable}
+  /desk:
+    get:
+      summary: List services and incidents in most recently updated order
+      responses:
+        '200':
+          description: Dashboard snapshot
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  demo: {type: boolean}
+                  services: {type: array, items: {type: string}}
+                  incidents:
+                    type: array
+                    items: {$ref: '#/components/schemas/Incident'}
+  /services:
+    post:
+      summary: Register a service
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name: {type: string, minLength: 1, maxLength: 40}
+      responses:
+        '201': {description: Registered service}
+        '400': {description: Invalid name}
+        '409': {description: Duplicate normalized name}
+  /incidents:
+    post:
+      summary: Open an incident
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/Fields'}
+      responses:
+        '201': {description: Open incident with revision zero}
+        '400': {description: Invalid fields or unknown service}
+  /incidents/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: {type: string, pattern: '^[0-9a-f]{24}$'}
+    put:
+      summary: Save an incident and append a history note
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - {$ref: '#/components/schemas/Fields'}
+                - {$ref: '#/components/schemas/Revision'}
+                - type: object
+                  required: [status, note]
+                  properties:
+                    status: {$ref: '#/components/schemas/Status'}
+                    note: {type: string, minLength: 1, maxLength: 300}
+      responses:
+        '200': {description: Updated incident}
+        '400': {description: Invalid request}
+        '409': {description: Stale revision or deleted record}
+    delete:
+      summary: Permanently remove an incident and its history
+      description: Relay requires a JSON body with the current revision. Some OpenAPI 3.0 clients omit DELETE bodies.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/Revision'}
+      responses:
+        '204': {description: Removed}
+        '400': {description: Invalid ID or revision}
+        '409': {description: Stale revision or deleted record}
+components:
+  schemas:
+    Fields:
+      type: object
+      required: [title, service, owner, severity]
+      properties:
+        title: {type: string, minLength: 4, maxLength: 100}
+        service: {type: string, minLength: 1, maxLength: 40}
+        owner: {type: string, minLength: 1, maxLength: 50}
+        severity: {type: string, enum: [Critical, High, Medium, Low]}
+    Status: {type: string, enum: [Open, Investigating, Resolved]}
+    Revision:
+      type: object
+      required: [revision]
+      properties:
+        revision: {type: integer, minimum: 0}
+    Incident:
+      allOf:
+        - {$ref: '#/components/schemas/Fields'}
+        - {$ref: '#/components/schemas/Revision'}
+        - type: object
+          properties:
+            _id: {type: string}
+            status: {$ref: '#/components/schemas/Status'}
+            createdAt: {type: string, format: date-time}
+            updatedAt: {type: string, format: date-time}
+            history:
+              type: array
+              items:
+                type: object
+                properties:
+                  message: {type: string}
+                  at: {type: string, format: date-time}
+                  status: {$ref: '#/components/schemas/Status'}

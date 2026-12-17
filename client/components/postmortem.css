@@ -1,0 +1,65 @@
+form[hidden],
+.printed {
+  display: none;
+}
+.report {
+  padding: 16px 0 24px;
+  overflow-wrap: anywhere;
+}
+.report textarea {
+  font: inherit;
+  font-weight: 400;
+  background: var(--soft);
+  color: inherit;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 10px;
+  resize: vertical;
+}
+.report h3 {
+  margin: 0;
+}
+@media print {
+  html:has(.report),
+  body:has(.report) {
+    overflow: visible !important;
+    color-scheme: light;
+  }
+  .shell:has(.report) > :not(dialog),
+  .report :is(button, textarea, .hint) {
+    display: none !important;
+  }
+  .shell:has(.report),
+  dialog.drawer:has(.report),
+  .report,
+  .report header {
+    position: static !important;
+    display: block !important;
+    width: 100%;
+    height: auto;
+    max-height: none;
+    overflow: visible !important;
+    background: white !important;
+    color: black !important;
+    box-shadow: none;
+    margin: 0;
+    padding: 0;
+    animation: none !important;
+  }
+  dialog::backdrop {
+    background: none !important;
+    backdrop-filter: none !important;
+  }
+  .report > * {
+    margin-bottom: 12pt;
+    break-inside: avoid;
+  }
+  .printed {
+    display: block;
+    white-space: pre-wrap;
+    font-weight: 400;
+  }
+  .report time {
+    color: #444;
+  }
+}

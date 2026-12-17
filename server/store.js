@@ -40,6 +40,7 @@ const ticketSchema = new mongoose.Schema(
     history: [
       {
         message: { ...required, maxlength: 320 },
+        status: { type: String, enum: stages },
         at: { type: Date, required: true },
       },
     ],
@@ -62,6 +63,9 @@ export function makeStore(memory = false) {
   return {
     init: async () => {
       if (!memory) await Service.init();
+    },
+    ping: async () => {
+      if (!memory) await mongoose.connection.db.command({ ping: 1 });
     },
     services: async () => (memory ? [...services.keys()] : Service.distinct('name')),
     hasService: async (name) => (memory ? services.has(name) : Service.exists({ name })),
