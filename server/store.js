@@ -79,12 +79,12 @@ export function makeStore(memory = false) {
       services.set(service.name, service);
       return service;
     },
-    async create(fields) {
+    async create(fields, demoStart) {
       const now = new Date();
       const ticket = new Incident({
         ...fields,
-        createdAt: now,
-        updatedAt: now,
+        createdAt: memory && demoStart ? demoStart : now,
+        updatedAt: memory && demoStart ? fields.history.at(-1).at : now,
       });
       await ticket.validate();
       if (!memory) return ticket.save();

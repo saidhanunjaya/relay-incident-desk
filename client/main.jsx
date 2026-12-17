@@ -2,6 +2,10 @@ import React, { useState, useEffect, useRef } from 'react';
 import { createRoot } from 'react-dom/client';
 import {
   Activity,
+  Bell,
+  PanelLeft,
+  Download,
+  SlidersHorizontal,
   ChartNoAxesCombined,
   Columns3,
   List,
@@ -31,6 +35,10 @@ import './style.css';
 import Analytics from './Analytics.jsx';
 import Board from './Board';
 import './views.css';
+import './operations.css';
+import useDesk from './useDesk';
+import { Deadline, Services, Palette, Notifications, ActivityLog } from './Operations.jsx';
+import { exportRows, matches } from './operations.js';
 const stages = ['Open', 'Investigating', 'Resolved'];
 const levels = ['Critical', 'High', 'Medium', 'Low'];
 async function api(path, method = 'GET', body) {
@@ -56,7 +64,7 @@ function Select({ items, ...props }) {
     </select>
   );
 }
-function Editor({ item, services, close, refresh }) {
+function Editor({ item, services, close, saved, current }) {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const service = item === 'service';
@@ -83,7 +91,15 @@ function Editor({ item, services, close, refresh }) {
           : fields,
       );
       close();
-      await refresh();
+      await saved(
+        remove
+          ? 'Incident deleted'
+          : service
+            ? 'Service added'
+            : existing
+              ? 'Incident updated'
+              : 'Incident created',
+      );
     } catch (e) {
       setError(
         e.name === 'TimeoutError' || e instanceof TypeError
@@ -95,9 +111,13 @@ function Editor({ item, services, close, refresh }) {
   }
   return (
     <dialog
+      className="drawer"
       aria-labelledby="editor-title"
       ref={(node) => {
-        if (node && !node.open) node.showModal();
+        if (node && !node.open) {
+          node.showModal();
+          node.querySelector('input')?.focus();
+        }
       }}
       onCancel={(e) => (busy ? e.preventDefault() : close())}
     >
@@ -110,6 +130,20 @@ function Editor({ item, services, close, refresh }) {
             <X />
           </button>
         </header>
+        {existing && (
+          <>
+            <div className="summary">
+              <span>Opened {new Date(item.createdAt).toLocaleString()}</span>
+              <Deadline expanded item={item} />
+            </div>
+            {current?.revision !== item.revision && (
+              <p role="alert">
+                This incident changed in another session. Copy your note and reopen the latest
+                version.
+              </p>
+            )}
+          </>
+        )}
         {service ? (
           <label>
             Service name
@@ -143,13 +177,17 @@ function Editor({ item, services, close, refresh }) {
               <>
                 <label>
                   Status
-                  <Select name="status" items={stages} defaultValue={item.status} />
+                  <Select
+                    name="status"
+                    items={stages}
+                    defaultValue={item.proposedStatus || item.status}
+                  />
                 </label>
                 <label>
                   Update note
                   <input name="note" required maxLength={300} placeholder="What changed?" />
                 </label>
-                <details>
+                <details className="history" open>
                   <summary>Activity history ({item.history.length})</summary>
                   {[...item.history].reverse().map((event, index) => (
                     <p key={index}>
@@ -332,53 +370,68 @@ function Desk() {
       </button>
     );
   }
-  const [data, setData] = useState({
-    services: [],
-    incidents: [],
-  });
-  const [error, setError] = useState('');
-  const [loading, setLoading] = useState(true);
+  const { data, loading, updated, error, refresh, saved, toast, notify } = useDesk(api);
+  const [collapsed, collapse] = useState(() => window.innerWidth <= 1050);
+  const [overlay, show] = useState('');
+  const [extra, setExtra] = useState({});
+  const [advanced, expand] = useState(false);
   const [item, edit] = useState(null);
   const [query, search] = useState('');
   const searchInput = useRef(null);
   const queue = useRef(null);
   const [status, filter] = useState('All statuses');
   const [severity, rank] = useState('All severities');
-  const [updated, setUpdated] = useState(null);
   const [page, navigate] = useState('Incidents');
   const [board, setBoard] = useState(false);
   const catalog = page === 'Services';
-  async function refresh() {
-    setLoading(true);
-    try {
-      setData(await api('desk'));
-      setUpdated(new Date());
-      setError('');
-    } catch (e) {
-      setError(
-        'Refresh failed. Check the server and try again. Any displayed data may be out of date.',
-      );
-    } finally {
-      setLoading(false);
-    }
-  }
-  useEffect(() => {
-    refresh();
-  }, []);
   const { services, incidents, demo } = data;
+  const pages = [
+    ['Incidents', Layers, incidents.length],
+    ['Services', Server, services.length],
+    ['Analytics', ChartNoAxesCombined],
+    ['Activity', History],
+  ];
+  const create = () => edit(services.length ? {} : 'service');
+  useEffect(() => {
+    function shortcut(event) {
+      if (item || overlay || !updated || event.repeat) return;
+      const key = event.key.toLowerCase();
+      if ((event.ctrlKey || event.metaKey) && key === 'k') {
+        event.preventDefault();
+        show('search');
+      } else if (event.altKey && key === 'n') {
+        event.preventDefault();
+        create();
+      }
+    }
+    window.addEventListener('keydown', shortcut);
+    return () => window.removeEventListener('keydown', shortcut);
+  }, [item, overlay, updated, services]);
   const active = incidents.filter((i) => i.status !== 'Resolved');
   const affected = new Set(active.map((i) => i.service));
+  const extraCount = Object.values(extra).filter(Boolean).length;
   const hasFilters =
-    query.trim() !== '' || status !== 'All statuses' || severity !== 'All severities';
+    extraCount > 0 ||
+    query.trim() !== '' ||
+    status !== 'All statuses' ||
+    severity !== 'All severities';
   function clearFilters() {
     search('');
     filter('All statuses');
     rank('All severities');
+    setExtra({});
     searchInput.current?.focus();
+  }
+  function inspect(name) {
+    clearFilters();
+    setExtra({ service: name });
+    expand(true);
+    navigate('Incidents');
   }
 
   const visible = incidents.filter(
     (i) =>
+      matches(i, extra) &&
       (status === 'All statuses' || i.status === status) &&
       (severity === 'All severities' || i.severity === severity) &&
       [i.title, i.owner, i.service].join(' ').toLowerCase().includes(query.trim().toLowerCase()),
@@ -411,30 +464,64 @@ function Desk() {
     ],
   ];
   return (
-    <>
-      <nav>
+    <div className={collapsed ? 'shell compact' : 'shell'}>
+      <nav className="topbar">
         <header>
+          <button
+            className="collapse"
+            aria-label="Toggle sidebar"
+            aria-expanded={!collapsed}
+            onClick={() => collapse(!collapsed)}
+          >
+            <PanelLeft />
+          </button>
           <b>
             <Activity /> Relay
           </b>
-          <div className="tabs">
-            {[
-              ['Incidents', Layers, incidents.length],
-              ['Services', Server, services.length],
-              ['Analytics', ChartNoAxesCombined],
-            ].map(([title, Icon, count]) => (
-              <button key={title} aria-pressed={page === title} onClick={() => navigate(title)}>
-                <Icon />
-                {title} {count !== undefined && <em>{updated ? count : '–'}</em>}
-              </button>
-            ))}
-          </div>
+          <button
+            className="launcher"
+            disabled={!updated}
+            aria-label="Quick actions"
+            onClick={() => show('search')}
+          >
+            <Search />
+            <span>Search or run a command</span>
+            <kbd>Ctrl K</kbd>
+          </button>
           <aside>
             <Cloud />
             {demo ? 'Demo · temporary data' : 'Cloud operations'}
           </aside>
+          <button
+            className="bell"
+            disabled={!updated}
+            aria-label="Notifications"
+            onClick={() => show('alerts')}
+          >
+            <Bell />
+            {active.some((i) => i.severity === 'Critical') && <i />}
+          </button>
           <ThemeButton />
         </header>
+      </nav>
+      <nav className="rail" aria-label="Workspace">
+        {pages.map(([title, Icon, count]) => (
+          <button
+            key={title}
+            title={title}
+            aria-label={title}
+            aria-pressed={page === title}
+            onClick={() => {
+              navigate(title);
+              if (window.innerWidth <= 1050) collapse(true);
+              window.scrollTo(0, 0);
+            }}
+          >
+            <Icon />
+            <span>{title}</span>
+            {count !== undefined && <em>{updated ? count : '–'}</em>}
+          </button>
+        ))}
       </nav>
       <main>
         <header className="heading">
@@ -466,7 +553,7 @@ function Desk() {
             aria-label="Refresh"
             title="Refresh dashboard"
             disabled={loading}
-            onClick={refresh}
+            onClick={() => refresh()}
           >
             <RefreshCw />
           </button>
@@ -480,6 +567,13 @@ function Desk() {
           </button>
         </header>
         {error && <p role="alert">{error}</p>}
+        {!updated && loading && (
+          <div className="skeleton" aria-hidden="true">
+            <div />
+            <div />
+            <div />
+          </div>
+        )}
         {updated && (
           <>
             <section>
@@ -499,7 +593,9 @@ function Desk() {
                 </article>
               ))}
             </section>
-            {page === 'Analytics' ? (
+            {page === 'Activity' ? (
+              <ActivityLog incidents={incidents} edit={edit} />
+            ) : page === 'Analytics' ? (
               <Analytics
                 incidents={incidents}
                 active={active}
@@ -517,6 +613,18 @@ function Desk() {
                     </h2>
                     <span>{catalog ? services.length : visible.length}</span>
                     {!catalog && (
+                      <button
+                        className="export"
+                        disabled={!visible.length}
+                        onClick={() => {
+                          exportRows(visible);
+                          notify('CSV download requested');
+                        }}
+                      >
+                        <Download /> CSV
+                      </button>
+                    )}
+                    {!catalog && (
                       <div className="switcher" role="group" aria-label="Incident view">
                         <button aria-pressed={!board} onClick={() => setBoard(false)}>
                           <List />
@@ -530,15 +638,7 @@ function Desk() {
                     )}
                   </header>
                   {catalog ? (
-                    services.map((name) => (
-                      <div className="service" key={name}>
-                        <Server />
-                        <span>{name}</span>
-                        <aside className={affected.has(name) ? 'Open' : 'Resolved'}>
-                          {active.filter((i) => i.service === name).length} active
-                        </aside>
-                      </div>
-                    ))
+                    <Services services={services} active={active} inspect={inspect} />
                   ) : (
                     <>
                       <div className="tools">
@@ -564,12 +664,61 @@ function Desk() {
                           value={severity}
                           onChange={(e) => rank(e.target.value)}
                         />
+                        <button
+                          className="filters"
+                          aria-expanded={advanced}
+                          onClick={() => expand(!advanced)}
+                        >
+                          <SlidersHorizontal /> Filters {extraCount || ''}
+                        </button>
                         {hasFilters && (
                           <button type="button" className="clear-filters" onClick={clearFilters}>
                             <X /> Clear filters
                           </button>
                         )}
                       </div>
+                      {advanced && (
+                        <div className="advanced">
+                          {['owner', 'service', 'from', 'to'].map((field) => {
+                            const input = {
+                              value: extra[field] || '',
+                              onChange: (e) => setExtra({ ...extra, [field]: e.target.value }),
+                            };
+                            const options =
+                              field === 'owner'
+                                ? [...new Set(incidents.map((i) => i.owner))].sort()
+                                : services;
+                            return (
+                              <label key={field}>
+                                {
+                                  {
+                                    owner: 'Owner',
+                                    service: 'Service',
+                                    from: 'Created from',
+                                    to: 'Created through',
+                                  }[field]
+                                }
+                                {['from', 'to'].includes(field) ? (
+                                  <input type="date" {...input} />
+                                ) : (
+                                  <select {...input}>
+                                    <option value="">All</option>
+                                    {input.value && !options.includes(input.value) && (
+                                      <option>{input.value}</option>
+                                    )}
+                                    {options.map((value) => (
+                                      <option key={value}>{value}</option>
+                                    ))}
+                                  </select>
+                                )}
+                              </label>
+                            );
+                          })}
+                          {extra.from > extra.to && extra.to && (
+                            <p role="alert">Choose an end date on or after the start date.</p>
+                          )}
+                        </div>
+                      )}
                       {board ? (
                         <Board stages={stages} incidents={visible} loading={loading} edit={edit} />
                       ) : (
@@ -597,6 +746,7 @@ function Desk() {
                               </span>
                               <span>
                                 <mark className={i.severity}>{i.severity}</mark>
+                                <Deadline item={i} />
                               </span>
                               <span className={'state ' + i.status}>{i.status}</span>
                               <Owner name={i.owner} />
@@ -652,9 +802,49 @@ function Desk() {
         )}
       </main>
       {item && (
-        <Editor item={item} services={services} close={() => edit(null)} refresh={refresh} />
+        <Editor
+          item={item}
+          services={services}
+          close={() => edit(null)}
+          saved={saved}
+          current={incidents.find((i) => i._id === item._id)}
+        />
       )}
-    </>
+      {toast && (
+        <div className="toast" role="status">
+          <CheckCircle2 />
+          {toast}
+          <button aria-label="Dismiss" onClick={() => notify('')}>
+            <X />
+          </button>
+        </div>
+      )}
+      {overlay === 'alerts' && (
+        <Notifications close={() => show('')} incidents={incidents} edit={edit} />
+      )}
+      {overlay === 'search' && (
+        <Palette
+          close={() => show('')}
+          actions={[
+            { label: services.length ? 'New incident' : 'Register first service', run: create },
+            { label: 'Add service', run: () => edit('service') },
+            ...pages.map(([title]) => ({ label: 'Go to ' + title, run: () => navigate(title) })),
+            {
+              label: 'Open incident board',
+              run: () => {
+                navigate('Incidents');
+                setBoard(true);
+              },
+            },
+            ...services.map((name) => ({ label: 'Service · ' + name, run: () => inspect(name) })),
+            ...incidents.map((i) => ({
+              label: i.title + ' · ' + i.service + ' · ' + i.owner,
+              run: () => edit(i),
+            })),
+          ]}
+        />
+      )}
+    </div>
   );
 }
 createRoot(document.getElementById('root')).render(<Desk />);

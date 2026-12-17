@@ -6,7 +6,19 @@ When several services fail together, an on-call engineer needs to know what is a
 
 ![Relay incident overview with six demo incidents](docs/overview.png)
 
-Switch between Incidents and Services in the top navigation. The moon button toggles [dark mode on mobile and desktop](docs/mobile-dark.png). Relay remembers the setting when browser storage is available. Select **Severity** or **Updated** to sort the incident list, then select the same heading again to reverse the order.
+Use the collapsible sidebar or mobile bottom navigation to switch views. The moon button toggles [dark mode on mobile and desktop](docs/mobile-dark.png). Relay remembers the setting when browser storage is available. Select **Severity** or **Updated** to sort the incident list, then select the same heading again to reverse the order.
+
+### Working an incident
+
+- Press **Ctrl/⌘ + K** to search incidents, services and commands. Use the arrow keys and Enter to choose a result. **Alt + N** opens the creation drawer and **Esc** closes it.
+- Combine text, status and severity with **Filters** for exact owner, service and inclusive local creation dates. **CSV** downloads the matching queue in its current sort order.
+- **Services** labels a service Critical if it has an active critical incident, Degraded for other active incidents, or No active incidents otherwise. Select a service to inspect its queue.
+- The bell lists critical or overdue incidents and recently updated records. **Activity** shows timestamped history across retained incidents. Open a record to see its duration, edit fields and add a note.
+- Visible tabs refresh every 30 seconds and when brought back into view. Browsers supporting BroadcastChannel also request fresh data after another same-origin tab saves. Open drafts stay intact, and a revision mismatch warns the editor.
+
+### Resolution metrics
+
+Relay uses example targets of 1 hour for Critical, 4 hours for High, 12 hours for Medium and 24 hours for Low. The timer starts at creation and uses current severity. Reopening keeps the original start. Analytics measures creation to the latest transition into Resolved, ignoring subsequent notes while closed. The mean and percentage on time use currently resolved records with a recognizable resolution entry. The date selector affects the activity chart only. These indicators depend on reported incidents and local clock accuracy.
 
 The severity chart counts all incidents, including resolved ones. Choose a severity in its legend to filter the queue. Select it again to remove that filter. Recent activity lists the four newest history entries across incidents. Select an entry to open the incident and review its history. Both panels reflect the latest dashboard refresh.
 
@@ -124,6 +136,8 @@ Run `npm run test:db` for both adapters and the restart check. This launches an 
 | npm test without a database URI | 16 passed (15 scenarios and their parent test), MongoDB suite skipped |
 | npm run test:db | 32 passed across both adapters (30 scenarios and two parent tests), zero skips, plus one restart test passed |
 | node --test tests/analytics.test.js | 3 passed covering local midnight, empty periods and workload ranking |
+| node --test tests/operations.test.js | 5 passed covering timing, reopening, service health, combined filters and CSV escaping |
+| Playwright operations checks | Verified keyboard command selection, filtered CSV download, service navigation, notifications and a two-tab change warning that preserved the draft. |
 | Playwright board and analytics | Verified cancelled and saved card moves with demo data, time range selection, service details and responsive layouts at seven widths from 320 to 1366 px |
 | npm run walkthrough | 201, 201, 200, 409, 200 |
 | Playwright using demo data | Checked service registration, incident creation, status changes, history, search, filters, empty state, deletion and recovery from an interrupted load. Used 360 px and desktop viewports. |
@@ -151,4 +165,4 @@ The first Code0 review used the Frigga VS Code extension with Codex as its provi
 
 ## Scope and limitations
 
-Local single-team prototype without authentication. Keep it on loopback. Severity and service impact are manually reported. There is no live infrastructure polling. Counts use all records, filters affect only the list, and other sessions require refresh. Service registration is add-only. Incident deletion removes its history. Loading all incidents and embedded notes suits a small dataset.
+Local single-team prototype without authentication. Keep it on loopback. Severity is manually reported. Service health describes reported incidents only. There is no live infrastructure polling or external paging. Summary counts use all records. Filters affect the list, board and export. Service registration is add-only. Incident deletion removes its history and changes historical metrics. Loading all incidents and embedded notes suits a small dataset.

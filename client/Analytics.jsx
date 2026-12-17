@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { Performance } from './Operations.jsx';
 import { Activity, Server, UsersRound, ChevronRight } from 'lucide-react';
 import { dailyActivity, groupByField } from './analytics.js';
 
@@ -113,6 +114,7 @@ function Breakdown({ field, active, edit, loading }) {
 export default function Analytics({ incidents, updated, ...props }) {
   return (
     <div className="analytics">
+      <Performance incidents={incidents} />
       <ActivityChart incidents={incidents} updated={updated} />
       <Breakdown field="service" {...props} />
       <Breakdown field="owner" {...props} />

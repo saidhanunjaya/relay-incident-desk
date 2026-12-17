@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { Deadline } from './Operations.jsx';
 import { GripVertical, Server, UserRound } from 'lucide-react';
 
 export default function Board({ stages, incidents, edit, loading }) {
@@ -30,7 +31,7 @@ export default function Board({ stages, incidents, edit, loading }) {
             }}
             onDrop={(event) => {
               event.preventDefault();
-              if (canMove) edit({ ...dragged, status: stage });
+              if (canMove) edit({ ...dragged, proposedStatus: stage });
               reset();
             }}
           >
@@ -61,6 +62,7 @@ export default function Board({ stages, incidents, edit, loading }) {
                   <Server />
                   {item.service}
                 </small>
+                <Deadline item={item} />
                 <span className="assignment">
                   <UserRound />
                   {item.owner}
