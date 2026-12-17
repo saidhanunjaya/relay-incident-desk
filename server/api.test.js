@@ -69,6 +69,30 @@ async function exercise(t, memory) {
     status: 'Resolved',
     note: 'Traffic normal',
   };
+  async function expectRejected(method, target, body) {
+    const before = (await call('GET', 'desk', 200)).incidents;
+    await call(method, target, 400, body);
+    const after = (await call('GET', 'desk', 200)).incidents;
+    assert.deepEqual(after, before);
+  }
+  for (const method of ['PUT', 'DELETE']) {
+    const body = method === 'PUT' ? change : { revision: 0 };
+    await t.test(`${method} rejects malformed incident IDs`, async () => {
+      for (const id of [item._id.slice(1), 'g'.repeat(24)]) {
+        await expectRejected(method, 'incidents/' + id, body);
+      }
+    });
+    await t.test(`${method} rejects a missing revision`, async () => {
+      const withoutRevision = { ...body };
+      delete withoutRevision.revision;
+      await expectRejected(method, path, withoutRevision);
+    });
+    for (const revision of [-1, 0.5]) {
+      await t.test(`${method} rejects revision ${revision}`, async () => {
+        await expectRejected(method, path, { ...body, revision });
+      });
+    }
+  }
   await t.test('validate update and record history', async () => {
     await call('PUT', path, 400, {
       ...change,

@@ -110,8 +110,8 @@ Run `npm run test:db` for both adapters and the restart check. This launches an 
 | Check | Observed result |
 | --- | --- |
 | Windows, Node 22.18.0 | Clean npm ci and Vite build passed |
-| npm test without a database URI | 8 passed, MongoDB suite skipped |
-| npm run test:db | 16 API tests passed with zero skips, plus one restart test passed |
+| npm test without a database URI | 16 passed (15 scenarios and their parent test), MongoDB suite skipped |
+| npm run test:db | 32 passed across both adapters (30 scenarios and two parent tests), zero skips, plus one restart test passed |
 | npm run walkthrough | 201, 201, 200, 409, 200 |
 | Playwright using demo data | Checked service registration, incident creation, status changes, history, search, filters, empty state, deletion and recovery from an interrupted load. Used 360 px and desktop viewports. |
 | npm audit | Three critical findings before upgrades, zero reported afterward |
@@ -133,6 +133,7 @@ The first Code0 review used the Frigga VS Code extension with Codex as its provi
 | Code0 task | Suggestion and decision | Independent check | Outcome |
 | --- | --- | --- | --- |
 | Review concurrent incident edits and deletes | Code0 recommended retaining atomic revision checks and strengthening concurrency coverage. The existing checks were retained. | Inspected the ID and revision predicates in `server/store.js` and reran `npm run test:db`. | Both adapters rejected stale edits and deletes. Only one concurrent reopen appended history. All 16 API tests and the restart test passed. |
+| Test rejected updates and deletes | Kept Code0’s eight new scenarios in `server/api.test.js`. They compare incidents before and after each rejected request. | Code0 ran the memory tests and skipped MongoDB. A separate review checked the diff and ran `npm run test:db`. | Both adapters returned HTTP 400 for malformed IDs and missing, negative or fractional revisions. Incident data stayed unchanged. |
 
 ## Scope and limitations
 
