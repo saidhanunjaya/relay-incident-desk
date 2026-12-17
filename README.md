@@ -128,11 +128,11 @@ For a manual persistence check, add a service and incident, stop the local launc
 
 ChatGPT and Codex assisted with implementation, dependency review, browser checks, API tests and documentation. The restart check caught a durability issue that ordinary CRUD tests missed. Waiting for journal acknowledgement was verified by repeating the restart check.
 
-Code0 activity is pending personal use and verification.
+The first Code0 review used the Frigga VS Code extension with Codex as its provider. Code0 reported seven passing in-memory scenarios and left MongoDB unverified. A separate run checked both adapters.
 
 | Code0 task | Suggestion and decision | Independent check | Outcome |
 | --- | --- | --- | --- |
-| Pending | | | |
+| Review concurrent incident edits and deletes | Code0 recommended retaining atomic revision checks and strengthening concurrency coverage. The existing checks were retained. | Inspected the ID and revision predicates in `server/store.js` and reran `npm run test:db`. | Both adapters rejected stale edits and deletes. Only one concurrent reopen appended history. All 16 API tests and the restart test passed. |
 
 ## Scope and limitations
 
