@@ -14,6 +14,41 @@ When several services fail together, an on-call engineer needs to know what is a
 
 Use the collapsible sidebar or mobile bottom navigation to switch views. The moon button toggles [dark mode on mobile and desktop](docs/mobile-dark.png). Relay remembers the setting when browser storage is available. Select **Severity** or **Updated** to sort the incident list, then select the same heading again to reverse the order.
 
+## Screenshot walkthrough
+
+Follow a fictional payments incident from triage to a conflicting update. The final example uses a resolved login incident to show how reporting works. Select any screenshot to inspect it at full size.
+
+### 1. Find the affected service
+
+The **Services** view flags `payments-api` as critical because checkout requests are timing out. Select its card to see the incidents behind that label.
+
+![Service directory showing payments-api marked Critical](docs/services.png)
+
+<details>
+<summary>See the filtered queue and the new incident form</summary>
+
+The queue now shows one of six incidents. The four summary cards still describe the whole system. Choose **Clear filters** to return to the full queue.
+
+![Service filter set to payments-api with one matching incident](docs/service-filter.png)
+
+Choose **New incident** to report a separate symptom. Here, the operator assigns **Payment retries rising** to Maya Lee and selects High severity.
+
+![New incident form for rising payment retries assigned to Maya Lee](docs/create-incident.png)
+
+</details>
+
+### 2. Track the investigation
+
+After creation, **Payment retries rising** appears under **Open**. The active count rises from four to five. Affected services stays at four because the payments service already had an active incident.
+
+![Board with the new payment incident in Open alongside Investigating and Resolved columns](docs/status-board.png)
+
+### 3. Protect a teammate’s update
+
+Two operators opened the same incident. One saved **Retry limit reduced** first. When the second tried to save **Checking logs**, the API returned HTTP 409. The editor kept the draft visible. Copy the draft, reopen the latest record and review the saved note before retrying.
+
+![Conflict warning beside the preserved Checking logs draft](docs/edit-conflict.png)
+
 ### Working an incident
 
 - Press **Ctrl/⌘ + K** to search incidents, services and commands. Use the arrow keys and Enter to choose a result. **Alt + N** opens the creation drawer and **Esc** closes it.
@@ -25,6 +60,19 @@ Use the collapsible sidebar or mobile bottom navigation to switch views. The moo
 ### Incident postmortems
 
 Open a resolved incident to prepare a report. Add the root cause, resolution and prevention notes, then print or choose **Save as PDF**. The report includes the timeline and service target result. Report notes are temporary and are not saved to MongoDB. New history entries record status separately. Older entries fall back to their message text for resolution metrics.
+
+<details>
+<summary>See the postmortem form and printable report</summary>
+
+For **Login retries above baseline**, the operator records an expired session cache as the root cause and a cache rebuild as the fix.
+
+![Resolved login incident with root cause, resolution and prevention notes](docs/postmortem.png)
+
+Choose **Print / Save PDF** to keep a copy. The print layout includes the timeline and the missed resolution target. Dashboard controls are hidden.
+
+![Print preview of the login incident report with timeline and target outcome](docs/print-preview.png)
+
+</details>
 
 ### Resolution metrics
 
