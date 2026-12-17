@@ -1,4 +1,5 @@
 // Download a real MongoDB binary on first use. Keep local data between runs.
+import 'dotenv/config';
 import { MongoMemoryServer } from 'mongodb-memory-server-core';
 import { mkdir } from 'node:fs/promises';
 import { spawnSync } from 'node:child_process';
@@ -7,7 +8,7 @@ import { resolve } from 'node:path';
 const dbPath = resolve('.relay-data');
 await mkdir(dbPath, { recursive: true });
 const db = await MongoMemoryServer.create({
-  binary: { version: '7.0.28' },
+  binary: { version: '7.0.24' },
   instance: { dbPath, storageEngine: 'wiredTiger' },
 });
 const uri = db.getUri('relay');

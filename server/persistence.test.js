@@ -1,3 +1,4 @@
+import 'dotenv/config';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtemp, rm } from 'node:fs/promises';
@@ -15,7 +16,7 @@ test('restart MongoDB and Express with the same WiredTiger directory', async (t)
   t.after(() => rm(dbPath, { recursive: true, force: true, maxRetries: 3 }));
   async function run(check) {
     const db = await MongoMemoryServer.create({
-      binary: { version: '7.0.28' },
+      binary: { version: '7.0.24' },
       instance: { dbPath, storageEngine: 'wiredTiger' },
     });
     let server;

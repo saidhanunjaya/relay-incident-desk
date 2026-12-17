@@ -1,6 +1,12 @@
-# Relay · Incident desk
+# Relay · Cloud incident management dashboard
+
+**Tagarety Yogesh Sai Dhanunjaya** · Frigga Cloud Software Developer Intern assessment
 
 When several services fail together, an on-call engineer needs to know what is affected, who owns each issue and which fixes have been tried. Relay keeps a small team's service list and incident history in one place.
+
+![Relay dashboard in demo mode after resolving a sample incident](docs/overview.png)
+
+## API demonstration
 
 ![Five requests from a local Express walkthrough, using temporary storage and selected response fields](docs/demo.gif)
 
@@ -8,15 +14,15 @@ Run `npm run walkthrough` to reproduce the API demo. The second update uses an o
 
 ## Run locally
 
-Use Node.js 22 or 24 with npm. Run all commands from the directory containing package.json. On Windows, double-click **Start-Windows.cmd** or run the following commands.
+Use Node.js 22.18+ or 24 with npm. Run all commands from the directory containing package.json. On Windows, double-click **Start-Windows.cmd** or run the following commands.
 
 ```sh
-npm install
+npm ci
 npm run build
 npm run local
 ```
 
-The local script downloads a MongoDB binary on first use, launches a loopback database with WiredTiger storage in .relay-data, runs the API tests against an isolated database, then starts the application. Wait for the Relay address and open http://127.0.0.1:4000. Ctrl+C stops the server. The first launch needs internet access. Keep the generated package-lock.json for reproducible installs.
+The local script downloads MongoDB 7.0.24 (about 600 MB on Windows) on first use, launches a loopback database with WiredTiger storage in .relay-data, runs the API tests against an isolated database, then starts the application. Wait for the Relay address and open http://127.0.0.1:4000. Ctrl+C stops the server. The first launch needs internet access unless a trusted MongoDB 7.0.24 executable is already available. To reuse one, set `MONGOMS_SYSTEM_BINARY` to its absolute path in the ignored .env file. The local verification used this option after a separate binary download failed. Keep the generated package-lock.json for reproducible installs.
 
 ### Other ways to start
 
@@ -36,17 +42,83 @@ The local script downloads a MongoDB binary on first use, launches a loopback da
 
 React 18 and Lucide render the desk and editor in client/main.jsx. Vite bundles the client. Express serves the build and JSON from one origin. server/app.js validates requests and selects allowed fields. server/store.js defines Mongoose schemas and provides MongoDB and temporary adapters. server/index.js selects the adapter at startup.
 
+```mermaid
+flowchart LR
+  A[React dashboard] -->|JSON over HTTP| B[Express routes]
+  B --> C[Store adapter]
+  C --> D[Mongoose and MongoDB]
+  C --> E[Demo maps]
+  B -->|Vite build| A
+```
+
+### Repository layout
+
+```text
+Relay/
+  client/               React dashboard, styles, HTML and icon
+  server/
+    index.js            Express startup and demo records
+    app.js              HTTP routes, validation and error responses
+    store.js            Schemas and storage adapters
+    local.js            Local MongoDB launcher
+    api.test.js         Shared HTTP tests
+    persistence.test.js Isolated database restart check
+    walkthrough.js      Reproducible API demonstration
+  docs/                 Dashboard screenshot and API recording
+  .env.example          Local connection example
+  package*.json         Scripts, dependencies and lockfile
+  Start-Windows.cmd     Install, build and launch
+  Capture-Windows.ps1   Optional Edge screenshot
+```
+
+### REST API
+
+Send JSON with `Content-Type: application/json`. The body limit is 16 KB. IDs are 24 lowercase hexadecimal characters. Use the integer revision from the latest response.
+
 | Endpoint | Purpose |
 | --- | --- |
-| GET /api/desk | Services, latest-updated incidents and demo flag |
-| POST /api/services | Register a name |
-| POST /api/incidents | Create with title, service, severity and owner |
-| PUT /api/incidents/:id | Send all editable fields, status, revision and note |
-| DELETE /api/incidents/:id | Send revision in a JSON body |
+| GET /api/desk | 200 · Services, latest-updated incidents and demo flag |
+| POST /api/services | 201 · Register a unique name (1–40 characters) |
+| POST /api/incidents | 201 · Create with title (4–100), registered service, severity and owner (1–50) |
+| PUT /api/incidents/:id | 200 · Send all creation fields, status, revision and note (1–300) |
+| DELETE /api/incidents/:id | 204 · Send revision in a JSON body |
+
+Example update for an existing incident on a registered service
+
+```json
+{
+  "title": "Checkout timeout",
+  "service": "payments-api",
+  "severity": "High",
+  "owner": "On-call",
+  "status": "Resolved",
+  "revision": 0,
+  "note": "Checkout succeeded after rollback"
+}
+```
+
+Severity accepts Critical, High, Medium or Low. Status accepts Open, Investigating or Resolved. Creation starts at revision zero. Errors include an `error` string. Duplicate services return 409 and oversized payloads return 413.
 
 Updates match both ID and revision. One MongoDB operation changes fields, appends a timestamped note and increments the revision. A stale update or deletion returns 409. Validation failures return 400. The client renders error messages without exposing server internals.
 
 ## Verification
+
+Run `npm run test:db` for both adapters and the restart check. This launches an isolated MongoDB instance, writes through the API, stops Express and MongoDB, reopens the same temporary directory and checks the service, incident ID and opening event. The temporary directory is removed afterward.
+
+### Local results · 17 December 2026
+
+| Check | Observed result |
+| --- | --- |
+| Windows, Node 22.18.0 | Clean npm ci and Vite build passed |
+| npm test without a database URI | 8 passed, MongoDB suite skipped |
+| npm run test:db | 16 API tests passed with zero skips, plus one restart test passed |
+| npm run walkthrough | 201, 201, 200, 409, 200 |
+| Playwright using demo data | Checked service registration, incident creation, status changes, history, search, filters, empty state, deletion and recovery from an interrupted load. Used 360 px and desktop viewports. |
+| npm audit | Three critical findings before upgrades, zero reported afterward |
+
+The driver was present through both Mongoose and mongodb-memory-server-core. The lockfile resolves both to mongodb 7.9.1. The launcher uses an explicit override for the driver. Recheck it with `npm ls mongodb` and the restart test on upgrades. MongoDB writes wait for journal acknowledgement after a restart check exposed a missing record immediately after shutdown.
+
+### Reproducing individual checks
 
 Run `npm test` for Express tests using Node's test runner and the memory adapter. The MongoDB suite is skipped unless TEST_MONGODB_URI is supplied. The local launcher supplies it automatically. Use only a development instance with permission to create and drop an isolated relay_test database. The suite creates a random database and removes that database after testing.
 
@@ -54,7 +126,9 @@ For a manual persistence check, add a service and incident, stop the local launc
 
 ## AI development experience
 
-ChatGPT assisted with the initial implementation, test design and documentation. Code0 activity log pending hands-on verification.
+ChatGPT and Codex assisted with implementation, dependency review, browser checks, API tests and documentation. The restart check caught a durability issue that ordinary CRUD tests missed. Waiting for journal acknowledgement was verified by repeating the restart check.
+
+Code0 activity is pending personal use and verification.
 
 | Code0 task | Suggestion and decision | Independent check | Outcome |
 | --- | --- | --- | --- |

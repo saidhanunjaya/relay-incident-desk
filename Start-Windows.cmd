@@ -1,6 +1,6 @@
 @echo off
 cd /d "%~dp0"
-call npm install || goto failed
+call npm ci || goto failed
 call npm run build || goto failed
 call npm run local || goto failed
 exit /b
