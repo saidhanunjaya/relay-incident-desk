@@ -4,7 +4,9 @@
 
 When several services fail together, an on-call engineer needs to know what is affected, who owns each issue and which fixes have been tried. Relay keeps a small team's service list and incident history in one place.
 
-![Relay dashboard in demo mode after resolving a sample incident](docs/overview.png)
+![Relay incident overview with six demo incidents](docs/overview.png)
+
+Switch between Incidents and Services in the top navigation. The moon button toggles [dark mode on mobile and desktop](docs/mobile-dark.png). Relay remembers the setting when browser storage is available. Select **Severity** or **Updated** to sort the incident list, then select the same heading again to reverse the order.
 
 ## API demonstration
 

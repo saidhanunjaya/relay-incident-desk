@@ -2,6 +2,12 @@ import React, { useState, useEffect, useRef } from 'react';
 import { createRoot } from 'react-dom/client';
 import {
   Activity,
+  Sun,
+  Moon,
+  ArrowDown,
+  ArrowUp,
+  ArrowUpDown,
+  Layers,
   Plus,
   RefreshCw,
   Search,
@@ -167,7 +173,70 @@ function Editor({ item, services, close, refresh }) {
     </dialog>
   );
 }
+function Owner({ name }) {
+  const initials = name
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((word) => Array.from(word)[0])
+    .join('');
+  const colors = ['blue', 'green', 'purple', 'gold'];
+  return (
+    <span className="owner">
+      <span aria-hidden="true" className={'avatar ' + colors[name.charCodeAt(0) % colors.length]}>
+        {initials.toUpperCase()}
+      </span>
+      {name}
+    </span>
+  );
+}
+
+function ThemeButton() {
+  const [dark, setDark] = useState(() => {
+    try {
+      return localStorage.getItem('relay-theme') === 'dark';
+    } catch {
+      return false;
+    }
+  });
+  useEffect(() => {
+    document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+    try {
+      localStorage.setItem('relay-theme', dark ? 'dark' : 'light');
+    } catch {
+      // The toggle still works when browser storage is disabled.
+    }
+  }, [dark]);
+  return (
+    <button
+      className="theme"
+      aria-label="Dark mode"
+      aria-pressed={dark}
+      title={dark ? 'Use light mode' : 'Use dark mode'}
+      onClick={() => setDark(!dark)}
+    >
+      {dark ? <Sun /> : <Moon />}
+    </button>
+  );
+}
+
 function Desk() {
+  const [sort, setSort] = useState({ field: 'Updated', descending: true });
+  function sortBy(field) {
+    setSort({ field, descending: sort.field !== field || !sort.descending });
+  }
+  function sortButton(field) {
+    const selected = sort.field === field;
+    const Icon = !selected ? ArrowUpDown : sort.descending ? ArrowDown : ArrowUp;
+    return (
+      <button
+        className="sort"
+        onClick={() => sortBy(field)}
+        aria-label={`Sort by ${field}, ${selected && sort.descending ? 'ascending' : 'descending'}`}
+      >
+        {field} <Icon />
+      </button>
+    );
+  }
   const [data, setData] = useState({
     services: [],
     incidents: [],
@@ -201,7 +270,8 @@ function Desk() {
   const { services, incidents, demo } = data;
   const active = incidents.filter((i) => i.status !== 'Resolved');
   const affected = new Set(active.map((i) => i.service));
-  const hasFilters = query.trim() !== '' || status !== 'All statuses' || severity !== 'All severities';
+  const hasFilters =
+    query.trim() !== '' || status !== 'All statuses' || severity !== 'All severities';
   function clearFilters() {
     search('');
     filter('All statuses');
@@ -215,16 +285,32 @@ function Desk() {
       (severity === 'All severities' || i.severity === severity) &&
       [i.title, i.owner, i.service].join(' ').toLowerCase().includes(query.trim().toLowerCase()),
   );
+  visible.sort((a, b) => {
+    const difference =
+      sort.field === 'Severity'
+        ? levels.indexOf(b.severity) - levels.indexOf(a.severity)
+        : Date.parse(a.updatedAt) - Date.parse(b.updatedAt);
+    return sort.descending ? -difference : difference;
+  });
   const stats = [
-    ['Active incidents', active.length, RadioTower, 'blue'],
+    ['Active incidents', active.length, RadioTower, 'blue', incidents.length, 'total'],
     [
       'Critical active',
       active.filter((i) => i.severity === 'Critical').length,
       TriangleAlert,
       'red',
+      active.length,
+      'active',
     ],
-    ['Affected services', affected.size, Server, 'purple'],
-    ['Resolved', incidents.length - active.length, CheckCircle2, 'green'],
+    ['Affected services', affected.size, Server, 'purple', services.length, 'services'],
+    [
+      'Resolved',
+      incidents.length - active.length,
+      CheckCircle2,
+      'green',
+      incidents.length,
+      'total',
+    ],
   ];
   return (
     <>
@@ -233,8 +319,16 @@ function Desk() {
           <b>
             <Activity /> Relay
           </b>
-          <span>Cloud operations</span>
-          <aside>{demo ? 'Demo · temporary data' : 'Incident desk'}</aside>
+          <div className="tabs">
+            {['Incidents', 'Services'].map((title, i) => (
+              <button key={title} aria-pressed={catalog === !!i} onClick={() => toggle(!!i)}>
+                {i ? <Server /> : <Layers />}
+                {title} <em>{updated ? (i ? services.length : incidents.length) : '–'}</em>
+              </button>
+            ))}
+          </div>
+          <aside>{demo ? 'Demo · temporary data' : 'Cloud operations'}</aside>
+          <ThemeButton />
         </header>
       </nav>
       <main>
@@ -245,7 +339,7 @@ function Desk() {
               {loading
                 ? 'Loading dashboard…'
                 : updated
-                  ? 'Last synced at ' + updated.toLocaleTimeString()
+                  ? 'Last synced at ' + updated.toLocaleTimeString('en-GB')
                   : 'Waiting for server'}
             </small>
           </div>
@@ -270,35 +364,38 @@ function Desk() {
         {updated && (
           <>
             <section>
-              {stats.map(([label, n, Icon, color]) => (
-                <article key={label}>
-                  <div className={color}>
+              {stats.map(([label, n, Icon, color, total, unit]) => (
+                <article key={label} className={color}>
+                  <div>
                     <Icon />
+                    {label}
                   </div>
-                  {label}
                   <strong>{loading ? '…' : n}</strong>
+                  <small>
+                    of {total} {unit}
+                  </small>
+                  <svg className="ring" viewBox="0 0 44 44" aria-hidden="true">
+                    <circle cx="22" cy="22" r="18" />
+                    {n > 0 && (
+                      <circle
+                        cx="22"
+                        cy="22"
+                        r="18"
+                        pathLength="100"
+                        strokeDasharray={`${(100 * n) / total} 100`}
+                      />
+                    )}
+                  </svg>
                 </article>
               ))}
             </section>
-            <div className="tabs">
-              {['Incidents', 'Services'].map((title, i) => (
-                <button
-                  key={title}
-                  aria-pressed={catalog === !!i}
-                  className={catalog === !!i ? 'selected' : ''}
-                  onClick={() => toggle(!!i)}
-                >
-                  {title} <em>{i ? services.length : incidents.length}</em>
-                </button>
-              ))}
-            </div>
             <div className="panel">
               {catalog ? (
                 services.map((name) => (
                   <div className="service" key={name}>
                     <Server />
                     <span>{name}</span>
-                    <aside>Active · {active.filter((i) => i.service === name).length}</aside>
+                    <aside>{active.filter((i) => i.service === name).length} active</aside>
                   </div>
                 ))
               ) : (
@@ -328,16 +425,16 @@ function Desk() {
                     />
                     {hasFilters && (
                       <button type="button" className="clear-filters" onClick={clearFilters}>
-                        Clear filters
+                        <X /> Clear filters
                       </button>
                     )}
                   </div>
                   <div className="line head">
                     <span>Incident / Service</span>
-                    <span>Severity</span>
+                    {sortButton('Severity')}
                     <span>Status</span>
                     <span>Owner</span>
-                    <span>Updated</span>
+                    {sortButton('Updated')}
                   </div>
                   {visible.map((i) => (
                     <button disabled={loading} key={i._id} className="line" onClick={() => edit(i)}>
@@ -348,8 +445,8 @@ function Desk() {
                       <span>
                         <mark className={i.severity}>{i.severity}</mark>
                       </span>
-                      <span className={i.status}>{i.status}</span>
-                      <span>{i.owner}</span>
+                      <span className={'state ' + i.status}>{i.status}</span>
+                      <Owner name={i.owner} />
                       <time title={new Date(i.updatedAt).toLocaleString()}>
                         {new Date(i.updatedAt).toLocaleString('en-GB', {
                           day: 'numeric',
@@ -361,6 +458,12 @@ function Desk() {
                       <ChevronRight />
                     </button>
                   ))}
+                  {visible.length > 0 && (
+                    <div className="count" role="status">
+                      Showing {visible.length} of {incidents.length}{' '}
+                      {incidents.length === 1 ? 'incident' : 'incidents'}
+                    </div>
+                  )}
                 </>
               )}
               {!loading && (!services.length || (!catalog && !visible.length)) && (
